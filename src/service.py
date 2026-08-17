@@ -1,33 +1,87 @@
-from src.models import Expense
-from src.schemas import ExpenseCreate
-from src.storage import load_expenses, save_expenses
+from datetime import date
+from typing import List, Optional
+
+from .models import Expense
+from .storage import read_expenses, write_expenses
 
 
-def add_expense(expense: ExpenseCreate):
-    expenses = load_expenses()
-
-    next_id = max((e.id for e in expenses), default=0) + 1
-
-    new_expense = Expense(
-        id=next_id,
-        title=expense.title,
-        amount=expense.amount,
-        category=expense.category,
-        date=expense.date,
+def _convert_to_expense(data: dict) -> Expense:
+    return Expense(
+        id=data["id"],
+        title=data["title"],
+        amount=data["amount"],
+        category=data["category"],
+        date=date.fromisoformat(data["date"])
     )
 
-    expenses.append(new_expense)
-    save_expenses(expenses)
 
-    return new_expense
+def _convert_to_dict(expense: Expense) -> dict:
+    return {
+        "id": expense.id,
+        "title": expense.title,
+        "amount": expense.amount,
+        "category": expense.category,
+        "date": expense.date.isoformat()
+    }
 
 
-def get_all_expenses():
-    return load_expenses()
+def get_all_expenses() -> List[Expense]:
+    data = read_expenses()
+
+    return [
+        _convert_to_expense(item)
+        for item in data
+    ]
 
 
-def get_expenses_by_category(category: str):
-    expenses = load_expenses()
+def get_expense_by_id(expense_id: int) -> Optional[Expense]:
+    expenses = get_all_expenses()
+
+    for expense in expenses:
+        if expense.id == expense_id:
+            return expense
+
+    return None
+
+
+def add_expense(
+    title: str,
+    amount: float,
+    category: str,
+    expense_date: date
+) -> Expense:
+
+    expenses = get_all_expenses()
+
+    if expenses:
+        new_id = max(
+            expense.id for expense in expenses
+        ) + 1
+    else:
+        new_id = 1
+
+    expense = Expense(
+        id=new_id,
+        title=title,
+        amount=amount,
+        category=category,
+        date=expense_date
+    )
+
+    expenses.append(expense)
+
+    write_expenses(
+        [_convert_to_dict(item) for item in expenses]
+    )
+
+    return expense
+
+
+def filter_by_category(
+    category: str
+) -> List[Expense]:
+
+    expenses = get_all_expenses()
 
     return [
         expense
@@ -36,33 +90,39 @@ def get_expenses_by_category(category: str):
     ]
 
 
-def delete_expense(expense_id: int):
-    expenses = load_expenses()
+def delete_expense(expense_id: int) -> bool:
 
-    updated = [expense for expense in expenses if expense.id != expense_id]
+    expenses = get_all_expenses()
 
-    if len(updated) == len(expenses):
+    filtered_expenses = [
+        expense
+        for expense in expenses
+        if expense.id != expense_id
+    ]
+
+    if len(filtered_expenses) == len(expenses):
         return False
 
-    save_expenses(updated)
+    write_expenses(
+        [
+            _convert_to_dict(expense)
+            for expense in filtered_expenses
+        ]
+    )
+
     return True
 
 
-def get_summary():
-    expenses = load_expenses()
+def get_summary() -> dict:
 
-    total = 0.0
-    by_category = {}
+    expenses = get_all_expenses()
 
-    for expense in expenses:
-        total += expense.amount
-
-        if expense.category in by_category:
-            by_category[expense.category] += expense.amount
-        else:
-            by_category[expense.category] = expense.amount
+    total_amount = sum(
+        expense.amount
+        for expense in expenses
+    )
 
     return {
-        "total": total,
-        "by_category": by_category,
+        "total_expenses": len(expenses),
+        "total_amount": round(total_amount, 2)
     }

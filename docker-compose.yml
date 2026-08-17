@@ -1,0 +1,8 @@
+services:
+  api:
+    build: .
+    container_name: smart-expense-tracker
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./expenses.json:/app/expenses.json

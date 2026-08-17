@@ -1,46 +1,105 @@
 from fastapi import FastAPI, HTTPException
-from typing import List
 
-from src.schemas import ExpenseCreate, ExpenseResponse, ExpenseSummary
-from src.service import (
-    add_expense,
-    get_all_expenses,
-    get_expenses_by_category,
-    delete_expense,
-    get_summary,
+from .schemas import (
+    ExpenseCreate,
+    ExpenseResponse,
+    ExpenseSummary
 )
 
-app = FastAPI(title="Smart Expense Tracker")
+from .service import (
+    add_expense,
+    get_all_expenses,
+    get_expense_by_id,
+    filter_by_category,
+    delete_expense,
+    get_summary
+)
+
+
+app = FastAPI(
+    title="Smart Expense Tracker API",
+    description="A simple REST API for managing personal expenses.",
+    version="1.0.0"
+)
 
 
 @app.get("/")
 def home():
-    return {"message": "Welcome to Smart Expense Tracker API"}
+    return {
+        "message": "Smart Expense Tracker API is running"
+    }
 
 
-@app.post("/expenses", response_model=ExpenseResponse)
+@app.post(
+    "/expenses",
+    response_model=ExpenseResponse,
+    status_code=201
+)
 def create_expense(expense: ExpenseCreate):
-    return add_expense(expense)
+
+    return add_expense(
+        title=expense.title,
+        amount=expense.amount,
+        category=expense.category,
+        expense_date=expense.date
+    )
 
 
-@app.get("/expenses", response_model=List[ExpenseResponse])
-def read_expenses():
+@app.get(
+    "/expenses",
+    response_model=list[ExpenseResponse]
+)
+def get_expenses():
+
     return get_all_expenses()
 
 
-@app.get("/expenses/category/{category}", response_model=List[ExpenseResponse])
-def read_by_category(category: str):
-    return get_expenses_by_category(category)
+@app.get(
+    "/expenses/{expense_id}",
+    response_model=ExpenseResponse
+)
+def get_expense(expense_id: int):
+
+    expense = get_expense_by_id(expense_id)
+
+    if expense is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Expense not found"
+        )
+
+    return expense
+
+
+@app.get(
+    "/expenses/category/{category}",
+    response_model=list[ExpenseResponse]
+)
+def get_expenses_by_category(category: str):
+
+    return filter_by_category(category)
 
 
 @app.delete("/expenses/{expense_id}")
 def remove_expense(expense_id: int):
-    if not delete_expense(expense_id):
-        raise HTTPException(status_code=404, detail="Expense not found")
 
-    return {"message": "Expense deleted successfully"}
+    deleted = delete_expense(expense_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Expense not found"
+        )
+
+    return {
+        "message": "Expense deleted successfully"
+    }
 
 
-@app.get("/summary", response_model=ExpenseSummary)
-def summary():
+@app.get(
+    "/summary",
+    response_model=ExpenseSummary
+)
+def expense_summary():
+
     return get_summary()

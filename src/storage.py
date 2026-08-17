@@ -1,34 +1,28 @@
 import json
 from pathlib import Path
-from dataclasses import asdict
-from src.models import Expense
-
-DATA_FILE = Path("expenses.json")
+from typing import List
 
 
-def load_expenses():
-    """
-    - If file doesn't exist, return empty list.
-    - Read JSON.
-    - Convert dictionaries to Expense objects.
-    """
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_FILE = BASE_DIR / "expenses.json"
+
+
+def initialize_storage():
     if not DATA_FILE.exists():
-        return []
-
-    with open(DATA_FILE, "r") as file:
-        data = json.load(file)
-
-    return [Expense(**expense) for expense in data]
+        DATA_FILE.write_text("[]", encoding="utf-8")
 
 
-def save_expenses(expenses):
-    """
-    Save Expense objects as JSON.
-    """
-    with open(DATA_FILE, "w") as file:
+def read_expenses() -> List[dict]:
+    initialize_storage()
+
+    with open(DATA_FILE, "r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def write_expenses(expenses: List[dict]):
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
         json.dump(
-            [asdict(expense) for expense in expenses],
+            expenses,
             file,
-            indent=4,
-            default=str
+            indent=4
         )
